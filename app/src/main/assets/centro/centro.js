@@ -329,13 +329,14 @@
   }
 
   // ------------------------------------------------------------ Ajustes (☰): brillo y vidrio líquido
-  var ajustes = { brillo: 100, liquido: 100, tamano: 94, segundos: true, v: 2 };
+  var ajustes = { brillo: 100, liquido: 100, tamano: 94, segundos: true, fondo: true, v: 2 };
   try {
     var g = JSON.parse(localStorage.getItem('centro.ajustes') || '{}');
     if (g.brillo != null) ajustes.brillo = g.brillo;
     if (g.liquido != null && g.v === 2) ajustes.liquido = g.liquido;
     if (g.tamano != null) ajustes.tamano = g.tamano;
     if (typeof g.segundos === 'boolean') ajustes.segundos = g.segundos;
+    if (typeof g.fondo === 'boolean') ajustes.fondo = g.fondo;
     if (typeof g.ocultarPend === 'boolean') ajustes.ocultarPend = g.ocultarPend;
     if (typeof g.ocultarCal === 'boolean') ajustes.ocultarCal = g.ocultarCal;
   } catch (e) {}
@@ -345,7 +346,8 @@
     { clave: 'brillo', etiqueta: 'Brillo', min: 10, max: 100 },
     { clave: 'liquido', etiqueta: 'Vidrio líquido', min: 0, max: 100 },
     { clave: 'tamano', etiqueta: 'Tamaño de pantalla', min: 70, max: 100, paso: 2 },
-    { clave: 'segundos', etiqueta: 'Segundos en el reloj', sino: true }
+    { clave: 'segundos', etiqueta: 'Segundos en el reloj', sino: true },
+    { clave: 'fondo', etiqueta: 'Fondo de color detrás del vidrio', sino: true }
   ];
   var panelAbierto = false, filaActiva = 0;
 
@@ -354,6 +356,7 @@
     LIQUIDO = ajustes.liquido;
     // El mismo ajuste mueve el vidrio de todas las tarjetas, botones y burbujas (0 = plano, 100 = Liquid Glass completo)
     $('lienzo').style.setProperty('--v', (ajustes.liquido / 100).toFixed(2));
+    $('lienzo').classList.toggle('con-fondo', !!ajustes.fondo);
     acomodar();
     dibujarHora(hms(new Date()), true);
   }
