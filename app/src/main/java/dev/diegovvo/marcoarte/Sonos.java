@@ -117,8 +117,17 @@ class Sonos {
         if (accion.equals("alternar")) {
             if (sonando) { orden = "Pause"; resultado = "pausado"; }
             else { orden = "Play"; resultado = "sonando"; }
+        } else if (accion.equals("anterior")) {
+            // Como en el iPhone: si la canción ya lleva más de 10 segundos, vuelve a empezar; si no, va a la anterior
+            int va = segundos(valor(soap(ip, "GetPositionInfo", ""), "RelTime"));
+            if (va > 10) {
+                String r = soap(ip, "Seek", "<Unit>REL_TIME</Unit><Target>0:00:00</Target>");
+                return (r != null && !r.contains("Fault>")) ? "inicio" : "fallo";
+            }
+            orden = "Previous";
+            resultado = "ok";
         } else {
-            orden = accion.equals("siguiente") ? "Next" : "Previous";
+            orden = "Next";
             resultado = "ok";
         }
         String r = soap(ip, orden, orden.equals("Play") ? "<Speed>1</Speed>" : "");

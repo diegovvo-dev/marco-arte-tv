@@ -116,7 +116,7 @@
     { clave: 'ajuste', etiqueta: 'La obra', opciones: [{ v: 'llenar', t: 'Llenar la pantalla' }, { v: 'completa', t: 'Verla entera' }] },
     { clave: 'formato24', etiqueta: 'Hora', opciones: [{ v: false, t: '12 h (a. m. / p. m.)' }, { v: true, t: '24 h' }] },
     { clave: 'cuartoSonos', etiqueta: 'Bocina Sonos', opciones: [{ v: 'Diego', t: 'Diego' }] },
-    { clave: 'lluvia', etiqueta: 'Gotas cuando llueve', opciones: [{ v: true, t: 'Sí' }, { v: false, t: 'No' }] },
+    { clave: 'lluvia', etiqueta: 'Gotas cuando llueve', opciones: [{ v: true, t: 'Sí' }, { v: false, t: 'No' }, { v: 'prueba', t: 'Probar ahora' }] },
     { clave: 'brillo', etiqueta: 'Brillo', barra: true, opciones: [10,20,30,40,50,60,70,80,90,100].map(function (n) { return { v: n, t: n + ' %' }; }) },
     { clave: 'brilloNoche', etiqueta: 'Brillo de noche', barra: true, opciones: [10,20,30,40,50,60,70,80,90,100].map(function (n) { return { v: n, t: n + ' %' }; }) },
     { clave: 'cerrar', etiqueta: 'Cerrar', boton: true }
@@ -706,7 +706,7 @@
       return ordenSonos(accion).then(function (r) {
         if (r === 'pausado') return terminar(true, false);
         if (r === 'sonando') return terminar(true, true);
-        if (r === 'ok') return terminar(true);
+        if (r === 'ok' || r === 'inicio') return terminar(true);
         terminar(false);
         if (r === 'sin-cuarto') avisar('No encontré la bocina <b>' + (ajustes.cuartoSonos || 'Diego') + '</b>. Revisa el nombre en Ajustes → Bocina Sonos.', 7000);
         else if (r === 'sin-sonos') avisar('No encontré tu Sonos en el Wi-Fi. Revisa que la tele y la bocina estén en la misma red.', 7000);
@@ -726,6 +726,14 @@
       // Sonos: directo a la bocina.
       if (sp.estado && esSonos(sp.estado.aparato)) return porSonos('');
       var sonando = !!(sp.estado && sp.estado.sonando);
+      // ⏪ con más de 10 segundos de canción: vuelve a empezar en vez de ir a la anterior
+      var va = sp.estado ? sp.estado.progreso + (sp.estado.sonando ? Date.now() - sp.estado.leido : 0) : 0;
+      if (accion === 'anterior' && va > 10000) {
+        return spApi('PUT', '/me/player/seek?position_ms=0').then(function (y) {
+          if (y.status >= 200 && y.status < 300) return terminar(true);
+          return porSonos(motivoSpotify(y));
+        });
+      }
       ruta = accion === 'pausa' ? (sonando ? '/me/player/pause' : '/me/player/play') :
         accion === 'siguiente' ? '/me/player/next' : '/me/player/previous';
       return spApi(metodo, ruta).then(function (y) {
@@ -863,6 +871,7 @@
   }
   function ponerLluvia(n) {
     if (ajustes.lluvia === false) n = 0;
+    if (ajustes.lluvia === 'prueba') n = Math.max(n, 2);
     lluvia.nivel = n;
     var c = $('lluvia');
     if (!c) return;
@@ -878,8 +887,8 @@
   }
   function nuevaGota(grande) {
     var r = grande ? 7 + Math.random() * 9 : 1.2 + Math.pow(Math.random(), 2.2) * 6;
-    return { x: Math.random() * lluvia.W, y: Math.random() * lluvia.H, r: r, vy: 0, cae: false, vida: 0,
-      estira: .9 + Math.random() * .25, quieta: 3000 + Math.random() * 12000 };
+    return { x: Math.random() * lluvia.W, y: Math.random() * lluvia.H * (grande ? .7 : 1), r: r, vy: 0, cae: false, vida: 0, pausa: 0,
+      estira: .9 + Math.random() * .25, quieta: 800 + Math.random() * 6000 };
   }
   function dibujarGota(x, g, y, r, e) {
     // sombra que hace el agua sobre la imagen
@@ -910,19 +919,23 @@
     var meta = [0, 160, 320, 520][n] || 0;
     // gotas nuevas que pegan en el vidrio
     var llegan = [0, .6, 1.6, 3.2][n] || 0;
-    for (var k = 0; k < llegan * dt / 33 && L.length < meta; k++) if (Math.random() < .5) L.push(nuevaGota(Math.random() < .08));
+    var normales = 0; for (var z = 0; z < L.length; z++) if (!L[z].rastro) normales++;
+    for (var k = 0; k < llegan * dt / 33 && normales < meta; k++, normales++) if (Math.random() < .5) L.push(nuevaGota(Math.random() < .22));
     if (!n) for (var q = 0; q < 3 && L.length; q++) L.splice(Math.floor(Math.random() * L.length), 1);  // dejó de llover: se secan
     g.clearRect(0, 0, lluvia.W, lluvia.H);
     for (var i = L.length - 1; i >= 0; i--) {
       var d = L[i];
       d.vida += dt;
-      if (!d.cae && d.r > 6 && d.vida > d.quieta) d.cae = true;
+      if (d.rastro && d.vida > d.seca) { L.splice(i, 1); continue; }
+      if (!d.cae && d.r > 3.8 && d.vida > d.quieta) d.cae = true;
       if (d.cae) {
-        d.vy = Math.min(d.vy + .004 * dt * (d.r / 8), .35 + d.r * .03);
-        d.y += d.vy * dt * (Math.random() < .1 ? .2 : 1);    // a tirones, como el agua de verdad
+        // a tirones, como el agua de verdad: corre, se detiene tantito y sigue
+        if (d.pausa > 0) { d.pausa -= dt; d.vy = 0; }
+        else if (Math.random() < .012) d.pausa = 150 + Math.random() * 700;
+        else { d.vy = Math.min(d.vy + .0008 * dt * (d.r / 8), .04 + d.r * .012); d.y += d.vy * dt; }
         d.x += (Math.random() - .5) * .6;
         // rastro de gotitas
-        if (Math.random() < .08 && L.length < meta + 80) L.push({ x: d.x + (Math.random() - .5) * d.r * .4, y: d.y - d.r * 1.3, r: .8 + Math.random() * d.r * .2, vy: 0, cae: false, vida: 0, estira: 1, quieta: 9e9 });
+        if (d.pausa <= 0 && Math.random() < .12 && L.length < meta + 250) L.push({ x: d.x + (Math.random() - .5) * d.r * .4, y: d.y - d.r * 1.3, r: .8 + Math.random() * d.r * .2, vy: 0, cae: false, vida: 0, pausa: 0, estira: 1, quieta: 9e9, rastro: true, seca: 3000 + Math.random() * 5000 });
         // se come a las chiquitas que toca
         for (var j = L.length - 1; j >= 0; j--) {
           var o = L[j]; if (o === d || o.cae) continue;
@@ -1050,7 +1063,7 @@
 
   var cambioColeccionT = null;
   function aplicarCambio(clave) {
-    if (clave === 'lluvia') { if (ajustes.lluvia === false) ponerLluvia(0); else revisarLluvia(); }
+    if (clave === 'lluvia') { if (ajustes.lluvia === false) ponerLluvia(0); else if (ajustes.lluvia === 'prueba') ponerLluvia(2); else revisarLluvia(); }
     if (clave === 'coleccion' || clave === 'horizontales' || clave === 'misFotos' || clave === 'mezclarFavoritas') {
       // Esperamos a que deje de cambiar para no pedir obras de cada opción.
       clearTimeout(cambioColeccionT);
