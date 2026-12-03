@@ -38,7 +38,7 @@
       horas: [{ h: 'Ahora', i: 'luna', t: 17 }, { h: '3 a. m.', i: 'luna', t: 15 }, { h: '6 a. m.', i: 'nube', t: 13 },
               { h: '9 a. m.', i: 'parcial', t: 17 }, { h: '12 p. m.', i: 'sol', t: 23 }, { h: '3 p. m.', i: 'sol', t: 25 }] },
     alarma: enDias(1, 7, 0),
-    cuenta: { titulo: 'Madrid', fecha: new Date(2027, 0, 9), clases: new Date(2027, 0, 14) },
+    cuenta: { titulo: 'Madrid', fecha: new Date(2026, 11, 20), clases: new Date(2027, 0, 14) },
     eventos: [
       { ini: hoyA(9, 0), fin: hoyA(10, 30), titulo: 'Taller de Algoritmos y Programación', lugar: 'IBERO' },
       { ini: hoyA(13, 0), fin: hoyA(14, 0), titulo: 'Comida con distribuidor', lugar: 'Polanco' },
@@ -787,7 +787,8 @@
     var cfg = leerJSON('config');
     if (cfg) for (var k in cfg) CONFIG[k] = cfg[k];
     function fechaISO(t) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
-    var vuelo = fechaISO(CONFIG.madrid) || new Date(2027, 0, 9);
+    // Primera cuenta: llegada de Chuy (la de clases se queda igual)
+    var vuelo = fechaISO(CONFIG.chuy) || new Date(2026, 11, 20);
     var clases = fechaISO(CONFIG.clases) || new Date(2027, 0, 14);
     D.cuenta = { titulo: 'Madrid', fecha: vuelo, clases: clases };
     leerIphone();
