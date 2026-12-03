@@ -294,3 +294,7 @@ body { font-family: var(--texto); -webkit-font-smoothing: antialiased; cursor: n
 
 /* Sin cartela (Mis fotos y Playita en vivo) */
 #cartela.sin, #app.vidrio #cartela.sin { opacity: 0 !important; visibility: hidden; }
+
+/* Gotas de lluvia sobre la pantalla (solo cuando llueve en La Magdalena Contreras) */
+#lluvia { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 3s ease; }
+#lluvia.visible { opacity: 1; }

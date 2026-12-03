@@ -100,7 +100,8 @@
     { nombre: 'Querétaro', lat: 20.5888, lon: -100.3899 },
     { nombre: 'Oaxaca', lat: 17.0732, lon: -96.7266 },
     { nombre: 'Mérida', lat: 20.9674, lon: -89.5926 },
-    { nombre: 'Cancún', lat: 21.1619, lon: -86.8515 }
+    { nombre: 'Cancún', lat: 21.1619, lon: -86.8515 },
+    { nombre: 'La Magdalena Contreras', lat: 19.3047, lon: -99.2414 }
   ];
 
   var FILAS = [
@@ -115,12 +116,13 @@
     { clave: 'ajuste', etiqueta: 'La obra', opciones: [{ v: 'llenar', t: 'Llenar la pantalla' }, { v: 'completa', t: 'Verla entera' }] },
     { clave: 'formato24', etiqueta: 'Hora', opciones: [{ v: false, t: '12 h (a. m. / p. m.)' }, { v: true, t: '24 h' }] },
     { clave: 'cuartoSonos', etiqueta: 'Bocina Sonos', opciones: [{ v: 'Diego', t: 'Diego' }] },
+    { clave: 'lluvia', etiqueta: 'Gotas cuando llueve', opciones: [{ v: true, t: 'Sí' }, { v: false, t: 'No' }] },
     { clave: 'brillo', etiqueta: 'Brillo', barra: true, opciones: [10,20,30,40,50,60,70,80,90,100].map(function (n) { return { v: n, t: n + ' %' }; }) },
     { clave: 'brilloNoche', etiqueta: 'Brillo de noche', barra: true, opciones: [10,20,30,40,50,60,70,80,90,100].map(function (n) { return { v: n, t: n + ' %' }; }) },
     { clave: 'cerrar', etiqueta: 'Cerrar', boton: true }
   ];
 
-  var PREDETERMINADO = { coleccion: 'fotos', intervalo: 15, ciudad: 0, estilo: 'vidrio', ajuste: 'llenar', liquido: 70, posReloj: 'arriba', formato24: false, horizontales: true, brillo: 100, brilloNoche: 50, cuartoSonos: 'Diego', obraFija: null, mezclarFavoritas: true, misFotos: true };
+  var PREDETERMINADO = { coleccion: 'fotos', intervalo: 15, ciudad: 0, estilo: 'vidrio', ajuste: 'llenar', liquido: 70, posReloj: 'arriba', formato24: false, horizontales: true, brillo: 100, brilloNoche: 50, cuartoSonos: 'Diego', lluvia: true, obraFija: null, mezclarFavoritas: true, misFotos: true };
 
   var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -838,6 +840,102 @@
     filo(-grosor, 0, aBorde * 0.4);        // derecha
   }
 
+  // ---------------------------------------------------------------- Gotas de lluvia en la pantalla
+  // Si llueve en La Magdalena Contreras, se dibujan gotas como si estuvieran pegadas al vidrio de la tele:
+  // gotitas quietas, otras que caen nuevas y algunas grandes que escurren dejando rastro.
+  var LLUVIA_LUGAR = { lat: 19.3047, lon: -99.2414 };
+  var lluvia = { nivel: 0, gotas: [], lienzo: null, ctx: null, W: 0, H: 0, corriendo: false, ultimo: 0 };
+  function nivelDeLluvia(codigo, mm) {
+    if (codigo >= 95) return 3;                                  // tormenta
+    if (codigo === 65 || codigo === 67 || codigo === 82) return 3; // fuerte
+    if (codigo === 63 || codigo === 81) return 2;                // moderada
+    if ((codigo >= 51 && codigo <= 61) || codigo === 66 || codigo === 80) return 1; // llovizna o ligera
+    if (mm >= 0.2) return 1;
+    return 0;
+  }
+  function revisarLluvia() {
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LLUVIA_LUGAR.lat + '&longitude=' + LLUVIA_LUGAR.lon +
+      '&current=weather_code,precipitation,rain&timezone=auto';
+    pedirJson(url, 15000).then(function (r) {
+      var mm = Math.max(r.current.precipitation || 0, r.current.rain || 0);
+      ponerLluvia(nivelDeLluvia(r.current.weather_code, mm));
+    }).catch(function () {});
+  }
+  function ponerLluvia(n) {
+    if (ajustes.lluvia === false) n = 0;
+    lluvia.nivel = n;
+    var c = $('lluvia');
+    if (!c) return;
+    c.classList.toggle('visible', n > 0);
+    if (n > 0 && !lluvia.corriendo) { lluvia.corriendo = true; requestAnimationFrame(cuadroLluvia); }
+  }
+  window.probarLluvia = function (n) { ponerLluvia(n == null ? 2 : n); };
+  function medirLluvia() {
+    var c = $('lluvia'); if (!c) return;
+    var W = window.innerWidth, H = window.innerHeight;
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; lluvia.gotas = []; }
+    lluvia.W = W; lluvia.H = H; lluvia.ctx = c.getContext('2d');
+  }
+  function nuevaGota(grande) {
+    var r = grande ? 7 + Math.random() * 9 : 1.2 + Math.pow(Math.random(), 2.2) * 6;
+    return { x: Math.random() * lluvia.W, y: Math.random() * lluvia.H, r: r, vy: 0, cae: false, vida: 0,
+      estira: .9 + Math.random() * .25, quieta: 3000 + Math.random() * 12000 };
+  }
+  function dibujarGota(x, g, y, r, e) {
+    // sombra que hace el agua sobre la imagen
+    g.beginPath(); g.ellipse(x + r * .08, y + r * .22, r * .98, r * e, 0, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.fill();
+    // cuerpo de la gota: lente que aclara abajo y oscurece el borde
+    var gr = g.createRadialGradient(x - r * .15, y + r * .35, r * .1, x, y, r * 1.05);
+    gr.addColorStop(0, 'rgba(255,255,255,.30)');
+    gr.addColorStop(.55, 'rgba(255,255,255,.07)');
+    gr.addColorStop(.85, 'rgba(20,30,40,.16)');
+    gr.addColorStop(1, 'rgba(0,0,0,.30)');
+    g.beginPath(); g.ellipse(x, y, r, r * e, 0, 0, Math.PI * 2); g.fillStyle = gr; g.fill();
+    // brillo de arriba a la izquierda
+    if (r > 1.8) {
+      g.beginPath(); g.ellipse(x - r * .32, y - r * e * .42, r * .26, r * .17, -.6, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(255,255,255,.85)'; g.fill();
+      g.beginPath(); g.arc(x + r * .1, y + r * e * .55, r * .45, .15 * Math.PI, .85 * Math.PI);
+      g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = Math.max(.8, r * .12); g.stroke();
+    }
+  }
+  function cuadroLluvia(t) {
+    if (!lluvia.nivel && !lluvia.gotas.length) { lluvia.corriendo = false; return; }
+    requestAnimationFrame(cuadroLluvia);
+    if (t - lluvia.ultimo < 33) return;              // 30 cuadros por segundo bastan y cuidan al Fire TV
+    var dt = Math.min(100, t - (lluvia.ultimo || t)); lluvia.ultimo = t;
+    medirLluvia();
+    var g = lluvia.ctx, L = lluvia.gotas, n = lluvia.nivel;
+    var meta = [0, 160, 320, 520][n] || 0;
+    // gotas nuevas que pegan en el vidrio
+    var llegan = [0, .6, 1.6, 3.2][n] || 0;
+    for (var k = 0; k < llegan * dt / 33 && L.length < meta; k++) if (Math.random() < .5) L.push(nuevaGota(Math.random() < .08));
+    if (!n) for (var q = 0; q < 3 && L.length; q++) L.splice(Math.floor(Math.random() * L.length), 1);  // dejó de llover: se secan
+    g.clearRect(0, 0, lluvia.W, lluvia.H);
+    for (var i = L.length - 1; i >= 0; i--) {
+      var d = L[i];
+      d.vida += dt;
+      if (!d.cae && d.r > 6 && d.vida > d.quieta) d.cae = true;
+      if (d.cae) {
+        d.vy = Math.min(d.vy + .004 * dt * (d.r / 8), .35 + d.r * .03);
+        d.y += d.vy * dt * (Math.random() < .1 ? .2 : 1);    // a tirones, como el agua de verdad
+        d.x += (Math.random() - .5) * .6;
+        // rastro de gotitas
+        if (Math.random() < .08 && L.length < meta + 80) L.push({ x: d.x + (Math.random() - .5) * d.r * .4, y: d.y - d.r * 1.3, r: .8 + Math.random() * d.r * .2, vy: 0, cae: false, vida: 0, estira: 1, quieta: 9e9 });
+        // se come a las chiquitas que toca
+        for (var j = L.length - 1; j >= 0; j--) {
+          var o = L[j]; if (o === d || o.cae) continue;
+          var dx = o.x - d.x, dy = o.y - d.y;
+          if (dx * dx + dy * dy < (d.r + o.r) * (d.r + o.r) * .8) { d.r = Math.min(18, Math.sqrt(d.r * d.r + o.r * o.r * .5)); L.splice(j, 1); if (j < i) i--; }
+        }
+        if (d.y - d.r > lluvia.H) { L.splice(i, 1); continue; }
+      }
+      dibujarGota(d.x, g, d.y, d.r, d.cae ? d.estira * 1.18 : d.estira);
+    }
+  }
+  window.addEventListener('resize', medirLluvia);
+
   // ---------------------------------------------------------------- Clima
   function describirClima(c) {
     if (c === 0) return 'Despejado';
@@ -952,6 +1050,7 @@
 
   var cambioColeccionT = null;
   function aplicarCambio(clave) {
+    if (clave === 'lluvia') { if (ajustes.lluvia === false) ponerLluvia(0); else revisarLluvia(); }
     if (clave === 'coleccion' || clave === 'horizontales' || clave === 'misFotos' || clave === 'mezclarFavoritas') {
       // Esperamos a que deje de cambiar para no pedir obras de cada opción.
       clearTimeout(cambioColeccionT);
@@ -1077,6 +1176,8 @@
   setInterval(actualizarReloj, 5000);
   actualizarClima();
   setInterval(actualizarClima, 20 * 60 * 1000);
+  revisarLluvia();
+  setInterval(revisarLluvia, 10 * 60 * 1000);
   iniciarSpotify();
   if (ajustes.obraFija && ajustes.obraFija.id) {
     pausado = true;
