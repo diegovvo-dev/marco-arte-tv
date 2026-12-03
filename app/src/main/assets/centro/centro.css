@@ -446,3 +446,109 @@ html, body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
     0 8px 20px rgba(0,0,0,.35);
 }
 
+
+/* =====================================================================
+   LIQUID MORPH sobre negro: vidrio grueso (doble contorno, filo especular, borde con
+   reflejo de color) y piezas que se estiran como gotas al moverse.
+   Todo sigue a ☰ → Vidrio líquido (--v).
+   ===================================================================== */
+#lienzo.con-fondo { background: #000 !important; }
+#lienzo:not(.con-fondo) { background: #000 !important; }
+
+/* --- Tarjetas: losa de vidrio grueso --- */
+.tarjeta {
+  background:
+    radial-gradient(140% 80% at 20% -10%, rgba(255,255,255,calc(.09 * var(--v))), rgba(255,255,255,0) 55%),
+    radial-gradient(120% 70% at 90% 115%, rgba(255,255,255,calc(.05 * var(--v))), rgba(255,255,255,0) 60%),
+    rgba(255,255,255,calc(.10 - .065 * var(--v))) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,calc(.10 + .16 * var(--v))),
+    inset 3px 4px 2px -2px rgba(255,255,255,calc(.75 * var(--v))),
+    inset -3px -4px 2px -2px rgba(255,255,255,calc(.32 * var(--v))),
+    inset 0 0 0 10px rgba(255,255,255,calc(.025 * var(--v))),
+    inset 0 -22px 30px -24px rgba(255,255,255,calc(.22 * var(--v))),
+    0 0 0 1px rgba(0,0,0,.6), 0 18px 44px rgba(0,0,0,.7) !important;
+}
+/* Borde de afuera: blanco arriba a la izquierda y un reflejo de color (azul → morado → rosa) abajo a la derecha */
+.tarjeta::before { opacity: var(--v); padding: 1.6px !important; background: linear-gradient(135deg,
+    rgba(255,255,255,1) 0%, rgba(255,255,255,.4) 10%, rgba(255,255,255,.06) 30%, rgba(255,255,255,0) 52%,
+    rgba(70,140,255,.45) 72%, rgba(170,90,255,.6) 86%, rgba(255,80,170,.75) 100%) !important; }
+/* Contorno de adentro: el segundo filo que hace ver el vidrio grueso */
+.tarjeta::after { opacity: var(--v); top: 10px !important; left: 10px !important; right: 10px !important; bottom: 10px !important;
+  border-radius: 28px !important; background: none !important;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.09), inset 0 1.5px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.08) !important; }
+
+/* --- Piezas chicas: gotas de vidrio grueso (botones, aparatos, divisas) --- */
+#m-botones .boton, #aparatos li, .divisa {
+  background: radial-gradient(120% 120% at 30% 12%, rgba(255,255,255,calc(.20 * var(--v))), rgba(255,255,255,calc(.03 * var(--v))) 48%, rgba(255,255,255,calc(.08 * var(--v))) 100%),
+    rgba(255,255,255,calc(.12 - .09 * var(--v))) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,calc(.12 + .2 * var(--v))),
+    inset 2px 3px 1px -1px rgba(255,255,255,calc(.85 * var(--v))),
+    inset -2px -3px 1px -1px rgba(255,255,255,calc(.4 * var(--v))),
+    inset 0 0 0 6px rgba(255,255,255,calc(.03 * var(--v))),
+    inset 0 -10px 14px -10px rgba(255,255,255,calc(.3 * var(--v))),
+    0 0 0 1px rgba(0,0,0,.6), 0 10px 22px rgba(0,0,0,.65) !important;
+  transition: transform .35s cubic-bezier(.3,1.6,.5,1), opacity .6s ease;
+}
+#aparatos li.off { opacity: .4 !important; }
+
+/* Gota que se estira al apretar (anterior, pausa, siguiente) */
+#m-botones { position: relative; }
+#m-botones .boton { z-index: 1; }
+#m-botones .boton.activo { -webkit-animation: gota .55s cubic-bezier(.3,1.4,.5,1); animation: gota .55s cubic-bezier(.3,1.4,.5,1); }
+@-webkit-keyframes gota { 0% { -webkit-transform: scale(1); } 25% { -webkit-transform: scale(1.28,.8); } 50% { -webkit-transform: scale(.9,1.14); } 75% { -webkit-transform: scale(1.06,.96); } 100% { -webkit-transform: scale(1); } }
+@keyframes gota { 0% { transform: scale(1); } 25% { transform: scale(1.28,.8); } 50% { transform: scale(.9,1.14); } 75% { transform: scale(1.06,.96); } 100% { transform: scale(1); } }
+
+/* Capa líquida detrás de los botones: los tres círculos se funden con un puente y sueltan una gota */
+#gotas { position: absolute; left: 0; top: 0; right: 0; bottom: 0; -webkit-filter: url(#goo); filter: url(#goo); opacity: calc(.22 * var(--v)); pointer-events: none; }
+#gotas i { position: absolute; display: block; border-radius: 50%; background: #fff; }
+#gotas .base { width: 64px; height: 64px; top: 0; }
+#gotas .base:nth-child(1) { left: 0; } #gotas .base:nth-child(2) { left: 76px; } #gotas .base:nth-child(3) { left: 152px; }
+#gotas .puente { left: 26px; right: 26px; top: 26px; height: 12px; border-radius: 6px; width: auto; }
+#gotas .gota { width: 30px; height: 30px; top: 17px; opacity: 0; }
+#gota-m-anterior { left: 17px; } #gota-m-pausa { left: 93px; } #gota-m-siguiente { left: 169px; }
+#gotas .gota.sale { -webkit-animation: sale .7s ease-in-out; animation: sale .7s ease-in-out; }
+@-webkit-keyframes sale { 0% { opacity: 1; -webkit-transform: translateY(0) scale(1); } 45% { opacity: 1; -webkit-transform: translateY(-58px) scale(.8); } 100% { opacity: 1; -webkit-transform: translateY(0) scale(1); } }
+@keyframes sale { 0% { opacity: 1; transform: translateY(0) scale(1); } 45% { opacity: 1; transform: translateY(-58px) scale(.8); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+
+/* --- Barra de la canción: tubo de vidrio con relleno de color y una lente al final --- */
+#m-linea { height: 16px !important; border-radius: 8px !important; margin-top: 14px !important; position: relative; overflow: visible !important;
+  background: rgba(255,255,255,.05) !important;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,calc(.12 + .18 * var(--v))), inset 1px 2px 1px -1px rgba(255,255,255,calc(.6 * var(--v))),
+    inset 0 -3px 5px -3px rgba(255,255,255,calc(.25 * var(--v))) !important; }
+#m-avance { position: absolute !important; left: 3px; top: 3px; bottom: 3px; height: auto !important; border-radius: 5px !important; max-width: calc(100% - 6px);
+  background: linear-gradient(90deg, #2f7bff, #8a4dff 55%, #ff4fa3) !important;
+  box-shadow: 0 0 14px rgba(140,80,255,.45), inset 0 1px 0 rgba(255,255,255,.45) !important; }
+#m-avance::after { content: ""; position: absolute; right: -17px; top: 50%; width: 34px; height: 34px; margin-top: -17px; border-radius: 50%;
+  background: radial-gradient(100% 100% at 30% 20%, rgba(255,255,255,.35), rgba(255,255,255,.04) 55%, rgba(255,255,255,.12));
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55), inset 2px 3px 1px -1px rgba(255,255,255,.9), inset -2px -3px 1px -1px rgba(255,255,255,.4),
+    0 4px 12px rgba(0,0,0,.6); }
+
+/* --- Calendario: los bloques también con filo de vidrio --- */
+.cal .ev { box-shadow: inset 0 0 0 1px rgba(255,255,255,calc(.08 * var(--v))), inset 2px 2px 1px -1px rgba(255,255,255,calc(.35 * var(--v))),
+  inset -1px -2px 1px -1px rgba(255,255,255,calc(.15 * var(--v))) !important; }
+
+/* --- Panel de ajustes: caja de vidrio grueso, interruptor y barras como en Liquid Morph --- */
+.ajustes-caja { background: radial-gradient(140% 70% at 20% -10%, rgba(255,255,255,.1), rgba(255,255,255,0) 55%), rgba(14,14,18,.96) !important;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.26), inset 3px 4px 2px -2px rgba(255,255,255,.75), inset -3px -4px 2px -2px rgba(255,255,255,.3),
+    inset 0 0 0 12px rgba(255,255,255,.025), 0 40px 120px rgba(0,0,0,.85) !important; }
+.interruptor { width: 92px; height: 44px; border-radius: 22px; background: rgba(255,255,255,.06);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), inset 1px 2px 1px -1px rgba(255,255,255,.55), inset 0 -4px 8px -4px rgba(255,255,255,.2); }
+.interruptor.on { background: linear-gradient(180deg, #5fe07c, #2fb84f); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 0 18px rgba(52,199,89,.45); }
+.interruptor i { top: -6px; left: -4px; width: 56px; height: 56px; background: radial-gradient(100% 100% at 30% 20%, rgba(255,255,255,.45), rgba(255,255,255,.06) 55%, rgba(255,255,255,.16));
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.7), inset 2px 3px 1px -1px rgba(255,255,255,.95), inset -2px -3px 1px -1px rgba(255,255,255,.45),
+    inset 0 0 0 7px rgba(255,255,255,.05), 0 6px 16px rgba(0,0,0,.6); transition: none; }
+.interruptor.on i { left: 40px; }
+.interruptor.cambio.on i { -webkit-animation: estiraOn .5s cubic-bezier(.3,1.3,.5,1); animation: estiraOn .5s cubic-bezier(.3,1.3,.5,1); }
+.interruptor.cambio:not(.on) i { -webkit-animation: estiraOff .5s cubic-bezier(.3,1.3,.5,1); animation: estiraOff .5s cubic-bezier(.3,1.3,.5,1); }
+@-webkit-keyframes estiraOn { 0% { left: -4px; width: 56px; } 45% { left: -4px; width: 100px; height: 48px; top: -2px; } 100% { left: 40px; width: 56px; } }
+@keyframes estiraOn { 0% { left: -4px; width: 56px; } 45% { left: -4px; width: 100px; height: 48px; top: -2px; } 100% { left: 40px; width: 56px; } }
+@-webkit-keyframes estiraOff { 0% { left: 40px; width: 56px; } 45% { left: -4px; width: 100px; height: 48px; top: -2px; } 100% { left: -4px; width: 56px; } }
+@keyframes estiraOff { 0% { left: 40px; width: 56px; } 45% { left: -4px; width: 100px; height: 48px; top: -2px; } 100% { left: -4px; width: 56px; } }
+.barra { height: 16px; border-radius: 8px; background: rgba(255,255,255,.05);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), inset 1px 2px 1px -1px rgba(255,255,255,.55); }
+.barra i { top: 3px; bottom: 3px; left: 3px; border-radius: 5px; background: linear-gradient(90deg, #2f7bff, #8a4dff 55%, #ff4fa3); box-shadow: 0 0 12px rgba(140,80,255,.45); }
+.barra b { width: 46px; height: 46px; margin: -23px 0 0 -23px; background: radial-gradient(100% 100% at 30% 20%, rgba(255,255,255,.45), rgba(255,255,255,.06) 55%, rgba(255,255,255,.16));
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.7), inset 2px 3px 1px -1px rgba(255,255,255,.95), inset -2px -3px 1px -1px rgba(255,255,255,.45), 0 6px 16px rgba(0,0,0,.6); }
+#ajustes-lista li.activo { background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), inset 2px 2px 1px -1px rgba(255,255,255,.4); }

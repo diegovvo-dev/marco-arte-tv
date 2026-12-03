@@ -179,7 +179,12 @@
   setInterval(avanzarMusica, 250);
 
   // Control de la Sonos con ⏪ ⏯ ⏩ del control (la app de Android manda estas teclas aquí)
-  function iluminar(id) { var b = $(id); b.className = 'boton activo'; setTimeout(function () { b.className = 'boton'; }, 350); }
+  function iluminar(id) {
+    var b = $(id); b.className = 'boton'; void b.offsetWidth; b.className = 'boton activo';
+    setTimeout(function () { b.className = 'boton'; }, 600);
+    // Gota que sale del botón y se vuelve a juntar (capa con filtro "goo")
+    var g = $('gota-' + id); if (g) { g.className = 'gota'; void g.offsetWidth; g.className = 'gota sale'; }
+  }
   var esperandoSonos = false;
   function ordenSonos(accion) {
     iluminar(accion === 'pausa' ? 'm-pausa' : accion === 'siguiente' ? 'm-siguiente' : 'm-anterior');
@@ -329,7 +334,7 @@
   }
 
   // ------------------------------------------------------------ Ajustes (☰): brillo y vidrio líquido
-  var ajustes = { brillo: 100, liquido: 100, tamano: 94, segundos: true, fondo: true, v: 2 };
+  var ajustes = { brillo: 100, liquido: 100, tamano: 94, segundos: true, fondo: false, v: 2 };
   try {
     var g = JSON.parse(localStorage.getItem('centro.ajustes') || '{}');
     if (g.brillo != null) ajustes.brillo = g.brillo;
@@ -346,10 +351,9 @@
     { clave: 'brillo', etiqueta: 'Brillo', min: 10, max: 100 },
     { clave: 'liquido', etiqueta: 'Vidrio líquido', min: 0, max: 100 },
     { clave: 'tamano', etiqueta: 'Tamaño de pantalla', min: 70, max: 100, paso: 2 },
-    { clave: 'segundos', etiqueta: 'Segundos en el reloj', sino: true },
-    { clave: 'fondo', etiqueta: 'Fondo de color detrás del vidrio', sino: true }
+    { clave: 'segundos', etiqueta: 'Segundos en el reloj', sino: true }
   ];
-  var panelAbierto = false, filaActiva = 0;
+  var panelAbierto = false, filaActiva = 0, ultimoCambio = null;
 
   function aplicarAjustes() {
     $('velo').style.opacity = (Math.min(0.9, 1 - ajustes.brillo / 100)).toFixed(2);
@@ -365,12 +369,13 @@
     $('ajustes-lista').innerHTML = FILAS.map(function (f, i) {
       if (f.sino) {
         return '<li class="' + (i === filaActiva ? 'activo' : '') + '"><div class="fila-ajuste"><span>' + f.etiqueta + '</span>' +
-          '<span class="interruptor' + (ajustes[f.clave] ? ' on' : '') + '"><i></i></span></div></li>';
+          '<span class="interruptor' + (ajustes[f.clave] ? ' on' : '') + (f.clave === ultimoCambio ? ' cambio' : '') + '"><i></i></span></div></li>';
       }
       var v = ajustes[f.clave], pct = (v - f.min) / (f.max - f.min) * 100;
       return '<li class="' + (i === filaActiva ? 'activo' : '') + '"><div class="fila-ajuste"><span>' + f.etiqueta + '</span><b>' + v + ' %</b></div>' +
         '<div class="barra"><i style="width:' + pct + '%"></i><b style="left:' + pct + '%"></b></div></li>';
     }).join('');
+    ultimoCambio = null;
     var ip = '';
     try { ip = (window.Android && Android.ip && Android.ip()) || ''; } catch (e) {}
     $('ajustes-lista').innerHTML += '<li class="info"><div class="fila-ajuste"><span>Buzón de esta tele</span><b>' + (ip ? 'http://' + ip + ':8765' : 'Sin Wi‑Fi') + '</b></div>' +
@@ -380,7 +385,7 @@
   function cerrarPanel() { panelAbierto = false; $('ajustes').hidden = true; }
   function mover(dir) {
     var f = FILAS[filaActiva];
-    if (f.sino) { ajustes[f.clave] = !ajustes[f.clave]; guardar(); aplicarAjustes(); pintarPanel(); return; }
+    if (f.sino) { ajustes[f.clave] = !ajustes[f.clave]; ultimoCambio = f.clave; guardar(); aplicarAjustes(); pintarPanel(); return; }
     ajustes[f.clave] = Math.max(f.min, Math.min(f.max, ajustes[f.clave] + dir * (f.paso || 10)));
     guardar(); aplicarAjustes(); pintarPanel();
   }
