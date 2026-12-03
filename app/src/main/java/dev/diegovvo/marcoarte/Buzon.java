@@ -17,6 +17,7 @@ import java.util.Locale;
  *   POST /ipad     -> ipad.json     (batería, cargando)
  *   POST /laptop   -> laptop.json   (batería, cargando)
  *   POST /tele     -> tele.json     (lo que muestra la Sharp)
+ *   GET  /hechos   -> pendientes que marcaste como hechos en la tele (uno por renglón), para el Atajo
  *   GET  /         -> "ok" (para probar la conexión desde el navegador)
  *
  * Solo acepta esos nombres y como máximo 256 KB por envío.
@@ -71,6 +72,7 @@ class Buzon {
             String nombre = ruta.replaceAll("^/+", "").replaceAll("[?#].*$", "").toLowerCase(Locale.ROOT);
 
             if (metodo.equals("OPTIONS")) { responder(s, 204, ""); return; }
+            if (metodo.equals("GET") && nombre.equals("hechos")) { responder(s, 200, leerTexto(new File(carpeta, "hechos.txt"))); return; }
             if (metodo.equals("GET")) { responder(s, 200, "ok\n"); return; }
             if (!metodo.equals("POST") || !permitido(nombre)) { responder(s, 404, "no\n"); return; }
             if (largo <= 0 || largo > 256 * 1024) { responder(s, 413, "muy grande\n"); return; }
@@ -98,6 +100,18 @@ class Buzon {
     private static boolean permitido(String n) {
         for (String p : PERMITIDOS) if (p.equals(n)) return true;
         return false;
+    }
+
+    private static String leerTexto(File f) {
+        if (!f.isFile()) return "";
+        try {
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096]; int r;
+            while ((r = in.read(buf)) > 0) b.write(buf, 0, r);
+            in.close();
+            return b.toString("UTF-8");
+        } catch (Exception e) { return ""; }
     }
 
     private static String leerLinea(InputStream in) throws Exception {

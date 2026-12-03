@@ -552,3 +552,51 @@ html, body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
 .barra b { width: 46px; height: 46px; margin: -23px 0 0 -23px; background: radial-gradient(100% 100% at 30% 20%, rgba(255,255,255,.45), rgba(255,255,255,.06) 55%, rgba(255,255,255,.16));
   box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.7), inset 2px 3px 1px -1px rgba(255,255,255,.95), inset -2px -3px 1px -1px rgba(255,255,255,.45), 0 6px 16px rgba(0,0,0,.6); }
 #ajustes-lista li.activo { background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), inset 2px 2px 1px -1px rgba(255,255,255,.4); }
+
+/* Variante blanco hacia azul: casi todo blanco, el azul solo al final */
+.tarjeta::before { background: linear-gradient(135deg,
+    rgba(255,255,255,1) 0%, rgba(255,255,255,.5) 12%, rgba(255,255,255,.12) 32%, rgba(255,255,255,.04) 52%,
+    rgba(230,242,255,.35) 72%, rgba(170,210,255,.6) 88%, rgba(60,140,255,.85) 100%) !important; }
+#m-avance, .barra i { background: linear-gradient(90deg, #ffffff, #e4f1ff 40%, #9ccbff 75%, #2f86ff) !important;
+  box-shadow: 0 0 14px rgba(150,200,255,.45), inset 0 1px 0 rgba(255,255,255,.7) !important; }
+.tarjeta { box-shadow:
+    inset 0 0 0 1px rgba(235,244,255,calc(.12 + .18 * var(--v))),
+    inset 3px 4px 2px -2px rgba(255,255,255,calc(.85 * var(--v))),
+    inset -3px -4px 2px -2px rgba(150,200,255,calc(.4 * var(--v))),
+    inset 0 0 0 10px rgba(255,255,255,calc(.03 * var(--v))),
+    inset 0 -22px 30px -24px rgba(170,210,255,calc(.25 * var(--v))),
+    0 0 0 1px rgba(0,0,0,.6), 0 18px 44px rgba(0,0,0,.7) !important; }
+#m-botones .boton, #aparatos li, .divisa { box-shadow:
+    inset 0 0 0 1px rgba(240,247,255,calc(.14 + .22 * var(--v))),
+    inset 2px 3px 1px -1px rgba(255,255,255,calc(.95 * var(--v))),
+    inset -2px -3px 1px -1px rgba(140,195,255,calc(.5 * var(--v))),
+    inset 0 0 0 6px rgba(255,255,255,calc(.035 * var(--v))),
+    inset 0 -10px 14px -10px rgba(160,205,255,calc(.3 * var(--v))),
+    0 0 0 1px rgba(0,0,0,.6), 0 10px 22px rgba(0,0,0,.65) !important; }
+#gotas i { background: #eef6ff !important; }
+.interruptor.on { background: linear-gradient(90deg, #ffffff, #bfe0ff 55%, #3d8bff) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 0 16px rgba(150,200,255,.45) !important; }
+
+/* Barra de la canción: la marca es una píldora de vidrio que se queda dentro del tubo */
+#m-linea { height: 20px !important; border-radius: 10px !important; }
+#m-avance { min-width: 30px; }
+#m-avance::after { right: 1px !important; top: 1px !important; bottom: 1px; margin-top: 0 !important; width: 28px !important; height: auto !important; border-radius: 7px !important;
+  background: radial-gradient(120% 120% at 30% 15%, rgba(255,255,255,.95), rgba(225,240,255,.75) 55%, rgba(180,215,255,.85)) !important;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.9), inset 0 -2px 2px -1px rgba(60,140,255,.6), 0 0 8px rgba(160,205,255,.6) !important; }
+
+/* Modo pendientes (OK): el elegido se ilumina como gota de vidrio; al marcarlo se tacha y se va */
+#t-pendientes.modo { box-shadow: inset 0 0 0 1.5px rgba(200,225,255,.55), inset 3px 4px 2px -2px rgba(255,255,255,.85), 0 0 30px rgba(120,180,255,.25), 0 18px 44px rgba(0,0,0,.7) !important; }
+#t-pendientes.modo .lista li { opacity: .55; transition: opacity .25s ease; }
+#t-pendientes .lista li.sel { opacity: 1; margin: 0 -14px; padding-left: 14px; padding-right: 14px; border-radius: 16px; border-top-color: transparent;
+  background: radial-gradient(120% 120% at 30% 10%, rgba(255,255,255,.16), rgba(255,255,255,.03) 55%, rgba(120,180,255,.08));
+  box-shadow: inset 0 0 0 1px rgba(220,235,255,.4), inset 2px 3px 1px -1px rgba(255,255,255,.85), inset -2px -3px 1px -1px rgba(140,195,255,.45);
+  -webkit-animation: gota .45s cubic-bezier(.3,1.4,.5,1); animation: gota .45s cubic-bezier(.3,1.4,.5,1); }
+#t-pendientes .lista li.sel + li { border-top-color: transparent; }
+#t-pendientes .lista li.hecho .que { text-decoration: line-through; color: rgba(255,255,255,.5); }
+#t-pendientes .lista li.hecho .punto-lista { background: #6cb6ff; border-color: #6cb6ff; box-shadow: 0 0 10px rgba(108,182,255,.8); }
+#t-pendientes .lista li.hecho { -webkit-animation: seVa .7s ease-in forwards; animation: seVa .7s ease-in forwards; }
+@-webkit-keyframes seVa { 0% { opacity: 1; -webkit-transform: none; } 40% { opacity: 1; -webkit-transform: scale(1.04,.94); } 100% { opacity: 0; -webkit-transform: translateX(60px) scale(.9); } }
+@keyframes seVa { 0% { opacity: 1; transform: none; } 40% { opacity: 1; transform: scale(1.04,.94); } 100% { opacity: 0; transform: translateX(60px) scale(.9); } }
+
+/* Privacidad del calendario nuevo (▶): se difumina todo menos la fecha de arriba */
+.cal li { transition: filter .35s ease, -webkit-filter .35s ease; }
+.tarjeta.oculto .cal li { -webkit-filter: blur(10px); filter: blur(10px); }

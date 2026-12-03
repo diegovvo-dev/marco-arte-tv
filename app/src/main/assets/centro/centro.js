@@ -211,7 +211,9 @@
   function texto(id, t) { t = String(t); if (cache['t' + id] === t) return; cache['t' + id] = t; $(id).textContent = t; }
   function vacio(id, t) { poner(id, '<li class="vacio">' + esc(t) + '</li>'); }
 
+  var datosPintados = null;
   function pintar(D) {
+    datosPintados = D;
     var ahora = new Date();
     texto('fecha', DIAS[ahora.getDay()] + ', ' + ahora.getDate() + ' de ' + MESES[ahora.getMonth()]);
 
@@ -281,13 +283,18 @@
     }
 
     if (D.pendientes) {
-      if (D.pendientes.length) {
-        poner('pendientes', D.pendientes.slice(0, 3).map(function (p) {
-          return '<li><span class="punto-lista' + (p.urgente ? ' urgente' : '') + '"></span><span class="que">' + esc(p.titulo) +
+      var vis = pendVisibles();
+      if (modoPend) selPend = Math.max(0, Math.min(selPend, vis.length - 1));
+      if (vis.length) {
+        var ini = modoPend ? Math.max(0, Math.min(selPend - 1, vis.length - 3)) : 0;
+        poner('pendientes', vis.slice(ini, ini + 3).map(function (p, j) {
+          var i = ini + j, sel = modoPend && i === selPend;
+          return '<li class="' + (sel ? 'sel' : '') + (p.titulo === tachando ? ' hecho' : '') + '"><span class="punto-lista' + (p.urgente ? ' urgente' : '') + '"></span><span class="que">' + esc(p.titulo) +
             (p.vence ? '<span class="vence' + (p.urgente ? ' urgente' : '') + '">' + esc(p.vence) + '</span>' : '') + '</span></li>';
         }).join(''));
       } else vacio('pendientes', 'Sin pendientes');
-      texto('pend-resumen', D.pendientes.length ? D.pendientes.length + ' en total' : '');
+      texto('pend-resumen', modoPend ? 'OK marca hecho · Atrás sale' : (vis.length ? vis.length + ' en total' : ''));
+      $('t-pendientes').classList.toggle('modo', modoPend);
     } else {
       vacio('pendientes', 'Falta el Atajo del iPhone');
       texto('pend-resumen', '');
@@ -419,10 +426,41 @@
     avisar('Volumen ' + v);
   };
 
+  // ------------------------------------------------------------ Pendientes con el control
+  // OK entra; ▲ ▼ se mueven; OK marca hecho (se tacha y se quita); Atrás sale.
+  // Lo que marcas se guarda aquí y en hechos.txt; el Atajo del iPhone lo lee en /hechos y lo completa en Recordatorios.
+  var hechos = [], modoPend = false, selPend = 0, tachando = null, relojPend = null;
+  try { hechos = JSON.parse(localStorage.getItem('centro.hechos') || '[]') || []; } catch (e) { hechos = []; }
+  function guardarHechos() {
+    try { localStorage.setItem('centro.hechos', JSON.stringify(hechos)); } catch (e) {}
+    try { if (window.Android && Android.guardarHechos) Android.guardarHechos(hechos.join('\n')); } catch (e) {}
+  }
+  guardarHechos();
+  function pendVisibles() { return ((datosPintados || D).pendientes || []).filter(function (p) { return hechos.indexOf(p.titulo) < 0; }); }
+  function tocarPend() { clearTimeout(relojPend); relojPend = setTimeout(salirPend, 30000); }
+  function entrarPend() {
+    if (!pendVisibles().length) { avisar('No hay pendientes'); return; }
+    if (ajustes.ocultarPend) { ajustes.ocultarPend = false; guardar(); aplicarPrivacidad(); }
+    modoPend = true; selPend = 0; tocarPend(); repintar();
+  }
+  function salirPend() { modoPend = false; clearTimeout(relojPend); repintar(); }
+  function marcarHecho() {
+    var vis = pendVisibles(), p = vis[selPend];
+    if (!p || tachando) return;
+    tachando = p.titulo; repintar(); tocarPend();
+    setTimeout(function () {
+      if (hechos.indexOf(p.titulo) < 0) hechos.push(p.titulo);
+      guardarHechos(); tachando = null;
+      avisar('Hecho: ' + p.titulo);
+      if (!pendVisibles().length) salirPend(); else repintar();
+    }, 700);
+  }
+
   window.alMenu = function () { if (panelAbierto) cerrarPanel(); else abrirPanel(); };
   window.alAtras = function () {
     if (alertaActual) { cerrarAlerta(); return true; }
     if (panelAbierto) { cerrarPanel(); return true; }
+    if (modoPend) { salirPend(); return true; }
     return false;
   };
   document.addEventListener('keydown', function (e) {
@@ -431,6 +469,16 @@
     if (alertaActual && (k === 'Escape' || k === 'Backspace' || c === 27 || c === 8)) { e.preventDefault(); cerrarAlerta(); return; }
     if (!panelAbierto) {
       if (alertaActual) return;
+      if (modoPend) {
+        e.preventDefault(); tocarPend();
+        var n = pendVisibles().length;
+        if (k === 'ArrowUp' || c === 38) { selPend = Math.max(0, selPend - 1); repintar(); }
+        else if (k === 'ArrowDown' || c === 40) { selPend = Math.min(n - 1, selPend + 1); repintar(); }
+        else if (k === 'Enter' || c === 13 || c === 23) marcarHecho();
+        else if (k === 'Escape' || c === 27) salirPend();
+        return;
+      }
+      if (k === 'Enter' || c === 13 || c === 23) { e.preventDefault(); entrarPend(); return; }
       if (k === 'ArrowLeft' || c === 37) { e.preventDefault(); alternar('ocultarPend', 'Pendientes ocultos', 'Pendientes visibles'); }
       else if (k === 'ArrowRight' || c === 39) { e.preventDefault(); alternar('ocultarCal', 'Calendario oculto', 'Calendario visible'); }
       else if (k === 'ArrowUp' || c === 38) { e.preventDefault(); volumen(1); }
@@ -681,6 +729,11 @@
         dif < 7 ? DIAS_C[dia.getDay()] + ' ' + dia.getDate() + hora : dia.getDate() + ' de ' + MESES[dia.getMonth()];
       return { titulo: titulo, vence: txt, urgente: f < ahora || dif === 0, orden: f.getTime() };
     }).filter(function (x) { return x.titulo; }).sort(function (a, b) { return (a.orden || 9e15) - (b.orden || 9e15); });
+    // Si el iPhone ya no manda un pendiente que marcaste, ya se completó allá: se quita de la lista de hechos
+    var titulos = D.pendientes.map(function (x) { return x.titulo; });
+    var antes = hechos.length;
+    hechos = hechos.filter(function (t) { return titulos.indexOf(t) >= 0; });
+    if (hechos.length !== antes) guardarHechos();
     D.alarma = proximaAlarma(j.alarmas);
     D.iphoneVisto = new Date(j.enviado || Date.now());
     repintar();

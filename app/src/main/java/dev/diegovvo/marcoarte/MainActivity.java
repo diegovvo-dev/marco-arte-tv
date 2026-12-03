@@ -207,6 +207,18 @@ public class MainActivity extends Activity {
             return "";
         }
 
+        /** Pendientes marcados como hechos en la tele; el Atajo del iPhone los lee en GET /hechos. */
+        @JavascriptInterface
+        public void guardarHechos(String texto) {
+            try {
+                File t = new File(carpeta(), "hechos.txt.tmp");
+                java.io.FileOutputStream o = new java.io.FileOutputStream(t);
+                o.write((texto == null ? "" : texto).getBytes("UTF-8"));
+                o.close();
+                t.renameTo(new File(carpeta(), "hechos.txt"));
+            } catch (Exception ignorar) { }
+        }
+
         /** La IP de esta tele en el Wi-Fi (para configurar el Atajo del iPhone). */
         @JavascriptInterface
         public String ip() {
