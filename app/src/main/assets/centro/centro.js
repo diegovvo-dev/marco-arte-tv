@@ -72,6 +72,15 @@
   var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   function dd(n) { return n < 10 ? '0' + n : '' + n; }
+  // Colores del calendario: fondo transparente y texto más claro, como en el widget de Apple
+  function rgb(hex) {
+    hex = String(hex || '').replace('#', '');
+    if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    var n = parseInt(hex, 16); if (isNaN(n)) n = 0x8e8e93;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function tinte(hex, a) { var c = rgb(hex); return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+  function claro(hex) { var c = rgb(hex); return 'rgb(' + c.map(function (v) { return Math.round(v + (255 - v) * .35); }).join(',') + ')'; }
   function hora12(d, conAmPm) {
     var h = d.getHours(), m = d.getMinutes();
     var t = (h % 12 === 0 ? 12 : h % 12) + ':' + dd(m);
@@ -233,35 +242,37 @@
       }
     }
 
-    // Hoy: lo que sigue (máximo 3); si ya pasó casi todo, se completa con lo último que pasó.
+    // Calendario estilo widget de Apple: fecha en rojo, bloques de color con hora de inicio y fin, agrupados por día
     if (D.eventos) {
+      var MESES_C = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+      var DIAS_L = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'];
+      texto('cal-fecha', DIAS_L[ahora.getDay()] + ' ' + ahora.getDate() + ' DE ' + MESES_C[ahora.getMonth()]);
+      var MAX = 4, usados = 0, html = '', resto = [];
+      var bloque = function (e) {
+        var c = e.color && e.color !== 'transparent' ? e.color : '#8e8e93';
+        var horas = e.todoElDia ? '' : '<span class="ev-horas"><span>' + hora12(e.ini, true) + '</span>' + (e.fin ? '<span>' + hora12(e.fin, true) + '</span>' : '') + '</span>';
+        var ahoraCls = !e.todoElDia && e.ini <= ahora && e.fin > ahora ? ' ev-ahora' : '';
+        return '<li class="ev' + ahoraCls + '" style="background:' + tinte(c, .22) + '"><span class="ev-barra" style="background:' + c + '"></span>' +
+          '<span class="ev-titulo" style="color:' + claro(c) + '">' + esc(e.titulo) + '</span>' + horas.replace(/<span>/g, '<span style="color:' + claro(c) + '">') + '</li>';
+      };
       var siguen = D.eventos.filter(function (e) { return e.fin >= ahora; });
-      var pasaron = D.eventos.filter(function (e) { return e.fin < ahora; });
-      var visibles = pasaron.slice(Math.max(0, pasaron.length - Math.max(0, 3 - siguen.length))).concat(siguen).slice(0, 3);
-      if (visibles.length) {
-        poner('eventos', visibles.map(function (e) {
-          var clase = e.fin < ahora ? 'pasado' : (e.ini <= ahora ? 'ahora' : '');
-          var pil = clase === 'ahora' ? '<span class="pildora">Ahora</span>' : '';
-          var horario = e.todoElDia ? 'Todo el día' : hora12(e.ini, false) + ' – ' + hora12(e.fin, true);
-          return '<li class="' + clase + '"><span class="color" style="background:' + (e.color || 'transparent') + '"></span><span class="cuando">' + (e.todoElDia ? 'Día' : hora12(e.ini, false)) + '</span>' +
-            '<span class="que">' + esc(e.titulo) + pil + '<small>' + horario + (e.lugar ? ' · ' + esc(e.lugar) : '') + '</small></span></li>';
-        }).join(''));
-      } else vacio('eventos', 'Nada en el calendario hoy');
-      texto('hoy-resumen', siguen.length ? (siguen.length === 1 ? '1 por delante' : siguen.length + ' por delante') : 'Nada más hoy');
-      // Próximos 7 días (después de hoy): entre hoy y lo que sigue, máximo 5 renglones
-      var cupo = Math.max(2, 5 - visibles.length);
-      var DIAS_P = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+      if (siguen.length) siguen.forEach(function (e) { if (usados < MAX) { html += bloque(e); usados++; } else resto.push(e); });
+      else html += '<li class="ev-vacio">' + (D.eventos.length ? 'Sin más eventos hoy' : 'Sin eventos hoy') + '</li>';
       var man0 = new Date(ahora); man0.setHours(0, 0, 0, 0); man0.setDate(man0.getDate() + 1);
-      poner('eventos-manana', (D.manana || []).slice(0, cupo).map(function (e) {
+      var ultimoDia = '';
+      (D.manana || []).forEach(function (e) {
+        if (usados >= MAX) { resto.push(e); return; }
         var d0 = new Date(e.ini); d0.setHours(0, 0, 0, 0);
-        var dia = d0.getTime() === man0.getTime() ? 'Mañana' : DIAS_P[e.ini.getDay()] + ' ' + e.ini.getDate();
-        return '<li><span class="color" style="background:' + (e.color || 'transparent') + '"></span><span class="cuando">' + dia + (e.todoElDia ? '' : ' ' + hora12(e.ini, false)) + '</span><span class="que">' + esc(e.titulo) + '</span></li>';
-      }).join(''));
+        var dia = d0.getTime() === man0.getTime() ? 'MAÑANA' : DIAS_L[e.ini.getDay()] + ' ' + e.ini.getDate() + ' DE ' + MESES_C[e.ini.getMonth()];
+        if (dia !== ultimoDia) { html += '<li class="ev-dia">' + dia + '</li>'; ultimoDia = dia; }
+        html += bloque(e); usados++;
+      });
+      if (resto.length) html += '<li class="ev-mas"><span class="ev-barra" style="background:' + (resto[0].color || '#8e8e93') + '"></span>' + resto.length + (resto.length === 1 ? ' evento más' : ' eventos más') + '</li>';
+      poner('eventos', html);
     } else {
       var links = CONFIG.calendarios || (CONFIG.calendario ? [CONFIG.calendario] : []);
       vacio('eventos', !links.length ? 'Conecta tu calendario de iCloud' : D.errorCalendario ? 'No pude leer el calendario (' + D.errorCalendario + ')' : 'Cargando calendario…');
-      texto('hoy-resumen', '');
-      poner('eventos-manana', '');
+      texto('cal-fecha', '');
     }
 
     if (D.pendientes) {
@@ -341,6 +352,8 @@
   function aplicarAjustes() {
     $('velo').style.opacity = (Math.min(0.9, 1 - ajustes.brillo / 100)).toFixed(2);
     LIQUIDO = ajustes.liquido;
+    // El mismo ajuste mueve el vidrio de todas las tarjetas, botones y burbujas (0 = plano, 100 = Liquid Glass completo)
+    $('lienzo').style.setProperty('--v', (ajustes.liquido / 100).toFixed(2));
     acomodar();
     dibujarHora(hms(new Date()), true);
   }
