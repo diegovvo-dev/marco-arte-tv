@@ -600,3 +600,8 @@ html, body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
 /* Privacidad del calendario nuevo (▶): se difumina todo menos la fecha de arriba */
 .cal li { transition: filter .35s ease, -webkit-filter .35s ease; }
 .tarjeta.oculto .cal li { -webkit-filter: blur(10px); filter: blur(10px); }
+
+/* Barra de la canción más delgada (la píldora sigue dentro del tubo) */
+#m-linea { height: 12px !important; border-radius: 6px !important; }
+#m-avance { left: 2px !important; top: 2px !important; bottom: 2px !important; border-radius: 4px !important; max-width: calc(100% - 4px); min-width: 22px; }
+#m-avance::after { width: 20px !important; border-radius: 4px !important; top: 0 !important; bottom: 0 !important; right: 0 !important; }
