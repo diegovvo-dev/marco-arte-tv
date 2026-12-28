@@ -38,7 +38,7 @@
       horas: [{ h: 'Ahora', i: 'luna', t: 17 }, { h: '3 a. m.', i: 'luna', t: 15 }, { h: '6 a. m.', i: 'nube', t: 13 },
               { h: '9 a. m.', i: 'parcial', t: 17 }, { h: '12 p. m.', i: 'sol', t: 23 }, { h: '3 p. m.', i: 'sol', t: 25 }] },
     alarma: enDias(1, 7, 0),
-    cuenta: { titulo: 'Madrid', fecha: new Date(2026, 11, 20), clases: new Date(2027, 0, 14) },
+    cuenta: { titulo: 'Viajes', madrid: new Date(2027, 0, 12, 0, 5), londres: new Date(2027, 0, 9) },
     eventos: [
       { ini: hoyA(9, 0), fin: hoyA(10, 30), titulo: 'Taller de Algoritmos y Programación', lugar: 'IBERO' },
       { ini: hoyA(13, 0), fin: hoyA(14, 0), titulo: 'Comida con distribuidor', lugar: 'Polanco' },
@@ -236,16 +236,16 @@
       texto('alarma-falta', D.iphone ? 'Sin alarmas activas' : 'Falta el Atajo del iPhone');
     }
 
-    if (D.cuenta && D.cuenta.fecha) {
+    if (D.cuenta && D.cuenta.madrid) {
       var hoy0 = new Date(ahora); hoy0.setHours(0, 0, 0, 0);
       var diasA = function (f) { return Math.max(0, Math.round((f - hoy0) / 86400000)); };
       var corta = function (f) { return f.getDate() + ' de ' + MESES[f.getMonth()]; };
       texto('cuenta-titulo', D.cuenta.titulo);
-      texto('cuenta-dias', diasA(D.cuenta.fecha));
-      texto('cuenta-nota', corta(D.cuenta.fecha));
-      if (D.cuenta.clases) {
-        texto('clases-dias', diasA(D.cuenta.clases));
-        texto('clases-nota', corta(D.cuenta.clases) + ' · ICADE');
+      texto('cuenta-dias', diasA(D.cuenta.madrid));
+      texto('cuenta-nota', corta(D.cuenta.madrid) + ' · 12:05 a. m.');
+      if (D.cuenta.londres) {
+        texto('londres-dias', diasA(D.cuenta.londres));
+        texto('londres-nota', corta(D.cuenta.londres));
       }
     }
 
@@ -845,10 +845,10 @@
     var cfg = leerJSON('config');
     if (cfg) for (var k in cfg) CONFIG[k] = cfg[k];
     function fechaISO(t) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
-    // Primera cuenta: llegada de Chuy (la de clases se queda igual)
-    var vuelo = fechaISO(CONFIG.chuy) || new Date(2026, 11, 20);
-    var clases = fechaISO(CONFIG.clases) || new Date(2027, 0, 14);
-    D.cuenta = { titulo: 'Madrid', fecha: vuelo, clases: clases };
+    // Dos cuentas: el vuelo de Diego a Madrid y el de Chuy a Londres. (No usar CONFIG.madrid: el instalador manda ahí una fecha vieja)
+    var madrid = fechaISO(CONFIG.vueloMadrid) || new Date(2027, 0, 12, 0, 5);
+    var londres = fechaISO(CONFIG.chuyLondres) || new Date(2027, 0, 9);
+    D.cuenta = { titulo: 'Viajes', madrid: madrid, londres: londres };
     leerIphone();
     actualizarClima(); setInterval(actualizarClima, 20 * 60000);
     actualizarCambio(); setInterval(actualizarCambio, 2 * 3600000);
